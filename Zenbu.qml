@@ -7,6 +7,12 @@ import qs.Commons
 import qs.Ui
 import "."
 
+// Omarchy 4.0.3 hands panel-delivered plugins a manifest that crossed Qt's
+// model boundary, so its `kinds` is no longer a JS Array and the host's
+// capability check denies the app-library facade (omacom/omarchy#10661).
+// The shell's own AppLibrary is built as a stand-in when that happens.
+import "file:/usr/share/omarchy/shell/services" as OmarchyServices
+
 // Zenbu (全部, "everything"): one overlay, six tabs — Apps, Emoji, Files,
 // Calc, Windows, SSH. Type to filter the current tab, Tab to cycle tabs,
 // Enter to act. Colors, fonts, and spacing all come from the shell's theme
@@ -52,6 +58,19 @@ Item {
   property string home: Quickshell.env("HOME")
   property var shell: null
   property var manifest: null
+
+  // Built only once the host has handed over a shell with no app library in
+  // it (Omarchy 4.0.3, #10661 above). On every other version the Loader stays
+  // inactive, so the library's desktop-entry and icon scans never run twice.
+  Loader {
+    id: fallbackAppLibrary
+    active: !!root.shell && !root.shell.appLibrary
+    sourceComponent: OmarchyServices.AppLibrary {}
+  }
+
+  // The host-granted facade whenever it is delivered, else the stand-in.
+  readonly property var appLibrary: (root.shell && root.shell.appLibrary)
+    ? root.shell.appLibrary : fallbackAppLibrary.item
 
   property bool opened: false
   property string filterText: ""
@@ -264,7 +283,7 @@ Item {
     pointerGate.reset()
     root.view = root.zsettings.greeted === true ? "list" : "greeter"
     if (root.view === "greeter") root.syncDrafts()
-    if (root.shell && root.shell.appLibrary) root.shell.appLibrary.refreshIcons()
+    if (root.appLibrary) root.appLibrary.refreshIcons()
     if (!qalcCheck.running) qalcCheck.running = true
     root.rebuild()
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
@@ -339,7 +358,7 @@ Item {
   }
 
   function appRows() {
-    var lib = root.shell ? root.shell.appLibrary : null
+    var lib = root.appLibrary
     if (!lib) return []
     var entries = lib.sortedEntries(root.filterText)
     var out = []
@@ -386,7 +405,7 @@ Item {
     var needle = root.filterText.trim().toLowerCase()
     var values = []
     try { values = ToplevelManager.toplevels.values || [] } catch (e) {}
-    var lib = root.shell ? root.shell.appLibrary : null
+    var lib = root.appLibrary
     var out = []
     for (var i = 0; i < values.length; i++) {
       var w = values[i]
@@ -440,7 +459,7 @@ Item {
     var row = root.rows[index]
     if (row.appId !== undefined) {
       root.dismiss()
-      var lib = root.shell ? root.shell.appLibrary : null
+      var lib = root.appLibrary
       if (lib) lib.launch(row.appId, row.label)
     } else if (row.emoji !== undefined) {
       root.dismiss()

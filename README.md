@@ -20,7 +20,9 @@ and what clicking an emoji does. Every choice can be changed later from the
 ## The tabs
 
 - **Apps** — every installed application, with icons, fuzzy-searched by the
-  shell's own app library. Enter launches.
+  shell's own app library. Enter launches. On Omarchy 4.0.3, where the shell
+  withholds that library from third-party plugins, Zenbu builds its own copy
+  of it (see *How it works*).
 - **Emoji** — search by name ("shrug", "fire"), shown large enough to
   actually tell apart. Enter types the emoji into the app you came from.
 - **Files** — type part of a filename and get instant results from across
@@ -147,6 +149,16 @@ half a second per calculation, and `qalc -e` for the refresh above),
 `python3` (reading files to a byte ceiling), `wl-copy`, `bash` for the
 bundled `zenbu-ctl.sh`, and your terminal for an SSH connection. Each is
 started on demand and exits on its own.
+
+On Omarchy 4.0.3 the shell hands third-party plugins no application library
+(omacom/omarchy#10661), so Zenbu instantiates the shell's own `AppLibrary`
+component itself. That runs the same two things the shell runs for the
+Omarchy menu: the shell's `hidden-entries.sh` script and a `find` over the
+XDG icon directories, once when Zenbu loads and again whenever an
+application is installed or removed. Launching an app then goes through
+`uwsm-app -- gtk-launch`, exactly as the shell's own library does. On every
+other Omarchy version the shell's library is used and this stand-in is never
+built.
 
 Nothing runs on a timer, and nothing is changed until you explicitly apply
 it in the greeter or settings.
